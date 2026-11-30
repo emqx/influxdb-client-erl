@@ -71,7 +71,7 @@ start_client_1(Options0) ->
 -spec update_precision(Client :: map(), precision_option()) -> Client :: map().
 update_precision(#{protocol := http, opts := Opts0} = Client, Precision) ->
     Version = proplists:get_value(version, Opts0, v1),
-    ok = ensure_precision(Version, Precision),
+    assert_precision(Version, Precision),
     Opts1 = [{precision, Precision} | proplists:delete(precision, Opts0)],
     Client#{
         path => write_path(Version, Opts1),
@@ -86,7 +86,7 @@ update_precision(#{protocol := udp} = Client, _Precision) ->
 -spec update_bucket(Client :: map(), Bucket :: binary() | string() | atom()) -> Client :: map().
 update_bucket(#{protocol := http, opts := Opts0} = Client, Bucket) ->
     Version = proplists:get_value(version, Opts0, v1),
-    ok = ensure_precision(Version, proplists:get_value(precision, Opts0, undefined)),
+    assert_precision(Version, proplists:get_value(precision, Opts0, undefined)),
     Opts1 = set_bucket_option(Version, Opts0, Bucket),
     Client#{
         path => write_path(Version, Opts1),
@@ -231,10 +231,10 @@ validate_client_precision(Options) ->
             ok
     end.
 
-ensure_precision(Version, Precision) ->
-    case validate_precision(Version, Precision) of
-        ok -> ok;
-        {error, Reason} -> error(Reason)
+assert_precision(Version, Precision) ->
+    case valid_precision(Version, precision_key(Precision)) of
+        true -> ok;
+        false -> error({unsupported_precision, Version, Precision})
     end.
 
 validate_precision(Version, Precision) ->
@@ -246,7 +246,7 @@ validate_precision(Version, Precision) ->
 valid_precision(_Version, undefined) ->
     true;
 valid_precision(v1, Precision) ->
-    lists:member(Precision, [ns, us, ms, s, m, h]);
+    lists:member(Precision, [ns, us, ms, s, m, h, u, n]);
 valid_precision(v2, Precision) ->
     lists:member(Precision, [ns, us, ms, s]);
 valid_precision(v3, Precision) ->
@@ -798,6 +798,34 @@ update_precision_v3_test() ->
 
 predefined_precision_units_by_version_test_() ->
     [
+        {"v1 accepts atom microsecond alias",
+            ?_assertEqual(
+                "u",
+                query_param(
+                    maps:get(
+                        path,
+                        influxdb:update_precision(
+                            client([{version, v1}, {database, "mydb"}]),
+                            u
+                        )
+                    ),
+                    "precision"
+                )
+            )},
+        {"v1 accepts atom nanosecond alias",
+            ?_assertEqual(
+                "n",
+                query_param(
+                    maps:get(
+                        path,
+                        influxdb:update_precision(
+                            client([{version, v1}, {database, "mydb"}]),
+                            n
+                        )
+                    ),
+                    "precision"
+                )
+            )},
         {"v1 accepts minute precision",
             ?_assertEqual(
                 "m",
@@ -895,6 +923,66 @@ predefined_precision_units_by_version_test_() ->
                 )
             )}
     ].
+
+v1_atom_precision_aliases_survive_bucket_rebuild_test_() ->
+    [
+        ?_assertEqual(
+            "u",
+            query_param(
+                maps:get(
+                    path,
+                    influxdb:update_bucket(
+                        client([
+                            {version, v1},
+                            {database, "mydb"},
+                            {precision, u}
+                        ]),
+                        <<"new_database">>
+                    )
+                ),
+                "precision"
+            )
+        ),
+        ?_assertEqual(
+            "n",
+            query_param(
+                maps:get(
+                    path,
+                    influxdb:update_bucket(
+                        client([
+                            {version, v1},
+                            {database, "mydb"},
+                            {precision, n}
+                        ]),
+                        <<"new_database">>
+                    )
+                ),
+                "precision"
+            )
+        )
+    ].
+
+start_client_accepts_v1_atom_precision_aliases_test_() ->
+    [
+        ?_assertEqual("u", start_v1_client_with_precision(u)),
+        ?_assertEqual("n", start_v1_client_with_precision(n))
+    ].
+
+start_v1_client_with_precision(Precision) ->
+    Options = [
+        {pool, pool_name("v1_" ++ atom_to_list(Precision))},
+        {protocol, http},
+        {host, "127.0.0.1"},
+        {port, 8086},
+        {version, v1},
+        {precision, Precision}
+    ],
+    {ok, Client} = influxdb:start_client(Options),
+    try
+        query_param(maps:get(path, Client), "precision")
+    after
+        _ = influxdb:stop_client(Client)
+    end.
 
 start_client_validates_precision_test_() ->
     [

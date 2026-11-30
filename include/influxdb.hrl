@@ -16,7 +16,7 @@
 
 %% types
 -type precision() :: ns | us | ms | s.
--type v1_precision() :: precision() | m | h.
+-type v1_precision() :: precision() | m | h | u | n.
 -type v2_precision() :: precision().
 -type v3_precision() :: precision() | auto.
 -type precision_option() :: v1_precision() | v3_precision() | binary() | string().

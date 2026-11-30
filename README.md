@@ -29,7 +29,11 @@ Option = [ {host, "127.0.0.1"}
          , {precision, <<"ms">>}].
 ```
 
-* The client supports the `v1` and `v2` API versions of InfluxDB. Using `v1` by default, the version automatically chooses the write endpoint path(for `v1`, it's `/write`).
+* The client supports the `v1`, `v2`, and `v3` API versions of InfluxDB. Using `v1` by
+  default, the version automatically chooses the write endpoint path (`/write`,
+  `/api/v2/write`, or `/api/v3/write_lp`).
+* InfluxDB `v1` supports `ns`, `us`, `ms`, `s`, `m`, and `h` precision. InfluxDB `v2`
+  supports `ns`, `us`, `ms`, and `s`. InfluxDB `v3` additionally supports `auto`.
 * The optional `path` option specifies the write endpoint path manually. The other TSDB supporting the InfluxDB writing protocol may have different write endpoint paths. You can configure it with this option.
 * For `v1`, when `username` and/or `password` are provided, the client uses the `Authorization: Basic ...` header by default rather than putting them in the URL query string. This also applies to `ping_with_auth`.
 * If a `v1` database requires URL credentials instead, set `{v1_auth_transport, query_string}` to opt in to sending `username` and `password` as `u` and `p` query parameters. The default is `{v1_auth_transport, header}`.

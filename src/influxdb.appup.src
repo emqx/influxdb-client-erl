@@ -1,6 +1,9 @@
 %% -*- mode: erlang -*-
 {VSN,
  [
+  {"1.1.19", [
+    {load_module, influxdb, brutal_purge, soft_purge, []}
+  ]},
   {"1.1.12", [
     {load_module, influxdb_line, brutal_purge, soft_purge, []}
   ]},
@@ -41,6 +44,9 @@
    {<<".*">>, []}
  ],
  [
+  {"1.1.19", [
+    {load_module, influxdb, brutal_purge, soft_purge, []}
+  ]},
   {"1.1.12", [
     {load_module, influxdb_line, brutal_purge, soft_purge, []}
   ]},
